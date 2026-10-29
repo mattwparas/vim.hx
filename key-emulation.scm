@@ -10,6 +10,7 @@
 (define t-key (string->key-event "t"))
 (define T-key (string->key-event "T"))
 (define w-key (string->key-event "w"))
+(define W-key (string->key-event "W"))
 (define p-key (string->key-event "p"))
 (define f-key (string->key-event "f"))
 (define c-key (string->key-event "c"))
@@ -23,6 +24,7 @@
   t-key
   T-key
   w-key
+  W-key
   p-key
   f-key
   c-key

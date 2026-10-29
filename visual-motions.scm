@@ -111,6 +111,16 @@
 (define (select-inner-word)
   (select-inner-impl w-key))
 
+;; TODO: see why this wasn't here before because I don't right now
+;; if this works okay, extend to other missing parts
+;; vaW
+(define (select-around-long-word)
+  (select-around-impl W-key))
+
+;; viW
+(define (select-inner-long-word)
+  (select-inner-impl W-key))
+
 ;; vap
 (define (select-around-paragraph)
   (define rope (get-document-as-slice))
@@ -496,7 +506,9 @@
          vim-extend-to-next-paragraph
          vim-extend-to-prev-paragraph
          select-around-word
+         select-around-long-word
          select-inner-word
+         select-inner-long-word
          select-around-paragraph
          select-inner-paragraph
          select-around-function
