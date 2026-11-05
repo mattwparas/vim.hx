@@ -32,11 +32,12 @@
   (do-n-times count move-char-right-same-line-impl))
 
 (define (move-char-right-same-line-impl)
-  (set-editor-count! 1)
   (define pos (cursor-position))
   (define char (rope-char-ref (get-document-as-slice) (+ 1 pos)))
   (when char
     (unless (equal? #\newline char)
+      (when (not (= (editor-count) 1))
+        (set-editor-count! 1))
       (helix.static.move_char_right))))
 
 ;; h
@@ -45,11 +46,12 @@
   (do-n-times count move-char-left-same-line-impl))
 
 (define (move-char-left-same-line-impl)
-  (set-editor-count! 1)
   (define pos (cursor-position))
   (define char (rope-char-ref (get-document-as-slice) (- pos 1)))
   (when char
     (unless (equal? #\newline char)
+      (when (not (= (editor-count) 1))
+        (set-editor-count! 1))
       (helix.static.move_char_left))))
 
 ;; k
@@ -86,7 +88,7 @@
                      (when char
                        (vim-find-next-char-impl char count)
                        ;; NOTE: this will break if default key-bind is changed
-                       (set-register! #\, (list (string #\@ #\f char)))))))
+                       (set-register! #\; (list (string #\@ #\f char)))))))
 
 (define (vim-find-next-char-impl char count)
   (define (loop i next-char)
@@ -116,7 +118,7 @@
                      (when char
                        (vim-find-prev-char-impl char count)
                        ;; NOTE: this will break if default key-bind is changed
-                       (set-register! #\, (list (string #\@ #\F char)))))))
+                       (set-register! #\; (list (string #\@ #\F char)))))))
 
 (define (vim-find-prev-char-impl char count)
   (define (loop i next-char)
@@ -146,34 +148,23 @@
                      (when char
                        (vim-find-till-char-impl char count)
                        ;; NOTE: this will break if default key-bind is changed
-                       (set-register! #\, (list (string #\@ #\t char)))))))
+                       (set-register! #\; (list (string #\@ #\t char)))))))
 
 (define (vim-find-till-char-impl char count)
-  (define (loop i next-char)
-    (define pos (cursor-position))
+  (define (loop i next-char count last_pos)
+    (define pos (+ 1 (cursor-position)))
     (define doc (get-document-as-slice))
     (define char (rope-char-ref doc (+ i pos)))
     (cond
-      [(equal? char #\newline) void]
-      ;; Move right n times
+      [(equal? char #\newline) last_pos]
       [(equal? char next-char)
-       (move-right-n i)
-       (helix.static.move_char_left)]
-      [else (loop (+ i 1) next-char)]))
-
-  (define (find-till-repeat count next-char)
-    (cond
-      [(zero? count) void]
-      [else
-       (define pos (cursor-position))
-       (define doc (get-document-as-slice))
-       (define char (rope-char-ref doc pos))
        (cond
-         [(equal? char next-char) (move-right-n 1)])
-       (loop 0 next-char)
-       (find-till-repeat (- count 1) next-char)]))
+         [(equal? count 1) i]
+         [else (loop (+ i 1) next-char (- count 1) i)])]
+      [else (loop (+ i 1) next-char count last_pos)]))
 
-  (find-till-repeat count char))
+  (define i (loop 0 char count 0))
+  (move-right-n i))
 
 ;; T(char)
 (define (vim-till-prev-char)
@@ -183,42 +174,30 @@
                      (when char
                        (vim-till-prev-char-impl char count)
                        ;; NOTE: this will break if default key-bind is changed
-                       (set-register! #\, (list (string #\@ #\T char)))))))
+                       (set-register! #\; (list (string #\@ #\T char)))))))
 
 (define (vim-till-prev-char-impl char count)
-  (define (loop i next-char)
-    (define pos (cursor-position))
+  (define (loop i next-char count last_pos)
+    (define pos (- (cursor-position) 1))
     (define doc (get-document-as-slice))
     (define char (rope-char-ref doc (- pos i)))
     (cond
-      [(equal? char #\newline) void]
-      ;; Move right n times
+      [(equal? char #\newline) last_pos]
       [(equal? char next-char)
-       (move-left-n i)
-       (helix.static.move_char_right)]
-      [else (loop (+ i 1) next-char)]))
-
-  (define (find-till-repeat count next-char)
-    (cond
-      [(zero? count) void]
-      [else
-       (define pos (cursor-position))
-       (define doc (get-document-as-slice))
-       (define char (rope-char-ref doc pos))
        (cond
-         [(equal? char next-char) (move-left-n 1)])
-       (loop 0 next-char)
-       (find-till-repeat (- count 1) next-char)]))
+         [(equal? count 1) i]
+         [else (loop (+ i 1) next-char (- count 1) i)])]
+      [else (loop (+ i 1) next-char count last_pos)]))
 
-  (find-till-repeat count char))
+  (define i (loop 0 char count 0))
+  (move-left-n i))
 
 ;; NOTE: this is midly hacky, but the goal is to run the macro
 ;; stored in the , register, so whatever it takes...
 ;; ,
 (define (vim-repeat-last-find)
   (define count (editor-count))
-  (define find-macro (to-string (first (register->value #\,))))
-  (helix.echo find-macro)
+  (define find-macro (to-string (first (register->value #\;))))
   (define action (string-ref find-macro 1))
   (define char (string-ref find-macro 2))
   (cond
@@ -230,7 +209,7 @@
 ;; ;
 (define (vim-reverse-last-find)
   (define count (editor-count))
-  (define find-macro (to-string (first (register->value #\,))))
+  (define find-macro (to-string (first (register->value #\;))))
   (define action (string-ref find-macro 1))
   (define char (string-ref find-macro 2))
   (cond
@@ -322,11 +301,7 @@
   (define char (rope-char-ref (get-document-as-slice) pos))
   (when char
     (when (equal? #\newline char)
-      (move-char-left-same-line-impl)
-      ;; BUG: for some reason, editor-count stacks, so I have to set it to 0 before continuing?
-      ;; (e.g exiting insert mode from end of line -> 7k results in movement from 17k if below line isnt added)
-      ;; TODO: look into Helix code to see why this happens
-      (set-editor-count! 0))))
+      (move-char-left-same-line-impl))))
 
 (provide vim-undo
          vim-append-mode

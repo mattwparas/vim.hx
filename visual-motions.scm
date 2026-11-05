@@ -17,7 +17,8 @@
   (do-n-times count extend-char-right-same-line-impl))
 
 (define (extend-char-right-same-line-impl)
-  (set-editor-count! 1)
+  (when (not (= (editor-count) 1))
+    (set-editor-count! 1))
   (define pos (cursor-position))
   (define char (rope-char-ref (get-document-as-slice) (+ 1 pos)))
   (when char
@@ -30,7 +31,8 @@
   (do-n-times count extend-char-left-same-line-impl))
 
 (define (extend-char-left-same-line-impl)
-  (set-editor-count! 1)
+  (when (not (= (editor-count) 1))
+    (set-editor-count! 1))
   (define pos (cursor-position))
   (define char (rope-char-ref (get-document-as-slice) (- pos 1)))
   (when char
@@ -108,6 +110,16 @@
 ;; viw
 (define (select-inner-word)
   (select-inner-impl w-key))
+
+;; TODO: see why this wasn't here before because I don't right now
+;; if this works okay, extend to other missing parts
+;; vaW
+(define (select-around-long-word)
+  (select-around-impl W-key))
+
+;; viW
+(define (select-inner-long-word)
+  (select-inner-impl W-key))
 
 ;; vap
 (define (select-around-paragraph)
@@ -407,31 +419,20 @@
                        (set-register! #\, (list (string #\@ #\t char)))))))
 
 (define (select-find-till-char-impl char count)
-  (define (loop i next-char)
-    (define pos (cursor-position))
+  (define (loop i next-char count last_pos)
+    (define pos (+ 1 (cursor-position)))
     (define doc (get-document-as-slice))
     (define char (rope-char-ref doc (+ i pos)))
     (cond
-      [(equal? char #\newline) void]
-      ;; Move right n times
+      [(equal? char #\newline) last_pos]
       [(equal? char next-char)
-       (extend-right-n i)
-       (helix.static.extend_char_left)]
-      [else (loop (+ i 1) next-char)]))
-
-  (define (find-till-repeat count next-char)
-    (cond
-      [(zero? count) void]
-      [else
-       (define pos (cursor-position))
-       (define doc (get-document-as-slice))
-       (define char (rope-char-ref doc pos))
        (cond
-         [(equal? char next-char) (extend-right-n 1)])
-       (loop 0 next-char)
-       (find-till-repeat (- count 1) next-char)]))
+         [(equal? count 1) i]
+         [else (loop (+ i 1) next-char (- count 1) i)])]
+      [else (loop (+ i 1) next-char count last_pos)]))
 
-  (find-till-repeat count char))
+  (define i (loop 0 char count 0))
+  (extend-right-n i))
 
 ;; T(char)
 (define (select-till-prev-char)
@@ -444,32 +445,20 @@
                        (set-register! #\, (list (string #\@ #\T char)))))))
 
 (define (select-till-prev-char-impl char count)
-  (define (loop i next-char)
-    (define pos (cursor-position))
+  (define (loop i next-char count last_pos)
+    (define pos (- (cursor-position) 1))
     (define doc (get-document-as-slice))
     (define char (rope-char-ref doc (- pos i)))
     (cond
-      [(equal? char #\newline) void]
-      ;; Move right n times
+      [(equal? char #\newline) last_pos]
       [(equal? char next-char)
-       (extend-left-n i)
-       (helix.static.extend_char_right)]
-      [else (loop (+ i 1) next-char)]))
-
-  (define (find-till-repeat count next-char)
-    (cond
-      [(zero? count) void]
-      [else
-       (define pos (cursor-position))
-       (define doc (get-document-as-slice))
-       (define char (rope-char-ref doc pos))
        (cond
-         [(equal? char next-char) (extend-left-n 1)])
-       (loop 0 next-char)
-       (find-till-repeat (- count 1) next-char)]))
+         [(equal? count 1) i]
+         [else (loop (+ i 1) next-char (- count 1) i)])]
+      [else (loop (+ i 1) next-char count last_pos)]))
 
-  (find-till-repeat count char))
-
+  (define i (loop 0 char count 0))
+  (extend-left-n i))
 ;; ,
 (define (select-repeat-last-find)
   (define count (editor-count))
@@ -517,7 +506,9 @@
          vim-extend-to-next-paragraph
          vim-extend-to-prev-paragraph
          select-around-word
+         select-around-long-word
          select-inner-word
+         select-inner-long-word
          select-around-paragraph
          select-inner-paragraph
          select-around-function

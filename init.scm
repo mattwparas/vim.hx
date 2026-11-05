@@ -164,13 +164,14 @@
                   ("}" ":vim-goto-next-paragraph")
                   ;; NOTE: this implementation uses the , register
                   ;; so be careful with saving other things there
-                  ("," ":vim-repeat-last-find")
-                  (";" ":vim-reverse-last-find"))
+                  (";" ":vim-repeat-last-find")
+                  ("," ":vim-reverse-last-find"))
           ;; TODO: make full "reflow mode"
           ;; ("=" ":reflow"))
           ;; Select bindings
           ;; TODO: Rename this to VIS (nacl TODO: figure out if I care)
           (select (a (w ":select-around-word")
+                     (W ":select-around-long-word")
                      (p ":select-around-paragraph")
                      (f ":select-around-function")
                      (c ":select-around-comment")
@@ -185,6 +186,7 @@
                      ("\"" ":select-around-double-quote")
                      ("'" ":select-around-single-quote"))
                   (i (w ":select-inner-word")
+                     (W ":select-inner-long-word")
                      (p ":select-inner-paragraph")
                      (f ":select-inner-function")
                      (c ":select-inner-comment")
@@ -363,7 +365,9 @@
          vim-extend-to-next-paragraph
          vim-extend-to-prev-paragraph
          select-around-word
+         select-around-long-word
          select-inner-word
+         select-inner-long-word
          select-around-paragraph
          select-inner-paragraph
          select-around-function
